@@ -131,18 +131,21 @@ def load_url(url, retry=2, retry_period=1, timeout=10, auth=NETRC):
         e.msg += ' (%s)' % url
         raise
     except URLError as e:
-        if isinstance(e.reason, socket.timeout) and retry:
+        if retry and isinstance(
+                e.reason, (socket.timeout, ConnectionResetError)):
             time.sleep(retry_period)
             return load_url(
                 url, retry=retry - 1, retry_period=retry_period * 2,
                 timeout=timeout, auth=auth)
         raise URLError(str(e) + ' (%s)' % url)
-    except socket.timeout as e:
+    except (socket.timeout, ConnectionResetError) as e:
         if retry:
             time.sleep(retry_period)
             return load_url(
                 url, retry=retry - 1, retry_period=retry_period * 2,
                 timeout=timeout, auth=auth)
+        if isinstance(e, ConnectionResetError):
+            raise
         raise socket.timeout(str(e) + ' (%s)' % url)
     content = h.read()
     return content.decode('utf-8')
